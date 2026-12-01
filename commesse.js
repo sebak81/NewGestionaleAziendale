@@ -288,6 +288,51 @@ function filtraCommesse() {
         }
     });
 
+    const boxStandard = document.getElementById('box-tabella-standard');
+    const boxFatture = document.getElementById('box-tabelle-fatture');
+
+    if (filtroAttivoUrl === 'fatture_inattesa') {
+        if (boxStandard) boxStandard.classList.add('hidden');
+        if (boxFatture) boxFatture.classList.remove('hidden');
+
+        const listaAcconto = [];
+        const listaSaldo = [];
+
+        commesseCorrenti.forEach(c => {
+            const nomeCli = (c.clienti && c.clienti.nome_ragione_sociale) ? String(c.clienti.nome_ragione_sociale).toLowerCase() : '';
+            const numCom = (c.numero) ? String(c.numero).toLowerCase() : '';
+            const nomCant = (c.nome_cantiere) ? String(c.nome_cantiere).toLowerCase() : '';
+            
+            const matchTesto = numCom.includes(q) || nomeCli.includes(q) || nomCant.includes(q);
+            if (!matchTesto) return;
+
+            let arr = [0,0,0,0,0,0,0,0,0,0,0,0,0];
+            if (c.fasi_cantiere) {
+                let parsed = c.fasi_cantiere.split(',').map(Number);
+                for(let i=0; i<13; i++) arr[i] = parsed[i] || 0;
+            }
+
+            const isConclusa = (arr[12] === 1) || (c.stato === 'Conclusa');
+            if (isConclusa) return;
+
+            if (arr[10] === 1) listaAcconto.push(c);
+            if (arr[11] === 1) listaSaldo.push(c);
+        });
+
+        const badgeAcc = document.getElementById('badge-count-acconto');
+        const badgeSal = document.getElementById('badge-count-saldo');
+        if (badgeAcc) badgeAcc.innerText = listaAcconto.length;
+        if (badgeSal) badgeSal.innerText = listaSaldo.length;
+
+        disegnaListaCommesse(listaAcconto, 'tabella-fatture-acconto', 'Nessuna fattura di acconto da saldare');
+        disegnaListaCommesse(listaSaldo, 'tabella-fatture-saldo', 'Nessuna fattura di saldo da saldare');
+        aggiornaStileNotifichePillole();
+        return;
+    } else {
+        if (boxFatture) boxFatture.classList.add('hidden');
+        if (boxStandard) boxStandard.classList.remove('hidden');
+    }
+
     const filtrate = commesseCorrenti.filter(c => {
         try {
             const nomeCli = (c.clienti && c.clienti.nome_ragione_sociale) ? String(c.clienti.nome_ragione_sociale).toLowerCase() : '';
@@ -321,8 +366,6 @@ function filtraCommesse() {
                 return arr[5] === 1 && arr[9] !== 1;
             } else if (filtroAttivoUrl === 'contratti_firmati') {
                 return arr[9] === 1;
-            } else if (filtroAttivoUrl === 'fatture_inattesa') {
-                return arr[10] === 1 || arr[11] === 1;
             } else if (filtroAttivoUrl === 'ordini_inattesa') {
                 return ordiniGlobaliPerFiltro.some(o => String(o.commessa_id) === String(c.id) && 
                     (o.stato === 'Ordine inviato' || o.stato === 'Inviato' || o.stato === 'Richiesta Inviata' || o.stato === 'In Modifica'));
@@ -347,13 +390,13 @@ function filtraCommesse() {
     aggiornaStileNotifichePillole();
 }
 
-function disegnaListaCommesse(lista) {
-    const tbody = document.getElementById('tabella-commesse');
+function disegnaListaCommesse(lista, targetId = 'tabella-commesse', emptyMsg = 'Nessuna commessa trovata con i filtri selezionati') {
+    const tbody = document.getElementById(targetId);
     if(!tbody) return;
     tbody.innerHTML = ''; 
     
     if (!lista || lista.length === 0) { 
-        tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-6 text-center text-gray-500">Nessuna commessa trovata con i filtri selezionati</td></tr>'; 
+        tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-6 text-center text-gray-500">' + emptyMsg + '</td></tr>'; 
         return; 
     }
 
@@ -940,7 +983,7 @@ function impostaStatoPendenteOrdine(nuovoStato) {
 
         let iconaHTML = '<div class="w-6 h-6 rounded-full flex items-center justify-center font-bold text-[10px] bg-gray-200 text-gray-500 border-2 border-white">' + (index + 1) + '</div>';
         if (index < currentIdx || (currentIdx === sequenzaStatiOrdine.length -1 && index === currentIdx)) { iconaHTML = '<div class="w-6 h-6 rounded-full flex items-center justify-center bg-emerald-500 text-white shadow-sm font-bold text-[10px]">✓</div>'; } 
-        else if (index === currentIdx) { let col = stato === 'In Modifica' ? 'bg-red-500 ring-red-100' : 'bg-blue-500 ring-red-100'; iconaHTML = '<div class="w-6 h-6 rounded-full flex items-center justify-center ' + col + ' text-white font-bold text-[10px] shadow-md ring-2">' + (index + 1) + '</div>'; }
+        else if (index === currentIdx) { let col = stato === 'In Modifica' ? 'bg-red-500 ring-red-100' : 'bg-blue-500 ring-blue-100'; iconaHTML = '<div class="w-6 h-6 rounded-full flex items-center justify-center ' + col + ' text-white font-bold text-[10px] shadow-md ring-2">' + (index + 1) + '</div>'; }
         let textColor = (index <= currentIdx) ? 'text-gray-900 font-bold' : 'text-gray-400'; if(index === currentIdx && stato === 'In Modifica') textColor = 'text-red-600 font-bold';
         punto.innerHTML = iconaHTML + '<span class="text-[9px] mt-1 uppercase tracking-wider text-center w-16 leading-tight ' + textColor + '">' + stato + '</span>'; 
         container.appendChild(punto);
